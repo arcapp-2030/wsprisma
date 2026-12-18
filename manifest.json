@@ -1,0 +1,10 @@
+{
+  "name": "Cotech-367959 Config BLE",
+  "short_name": "Cotech BLE",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": []
+}
+
