@@ -1,4 +1,4 @@
-const CACHE_NAME = "wsclimate-pwa-v1";
+const CACHE_NAME = "cotech-pwa-v1";
 const ASSETS = ["/", "/index.html", "/app.js", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -23,4 +23,3 @@ self.addEventListener("fetch", (event) => {
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
 });
-
