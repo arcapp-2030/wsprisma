@@ -1,6 +1,6 @@
 {
-  "name": "Cotech-367959 Config BLE",
-  "short_name": "Cotech BLE",
+  "name": "WS Science Climate Config BLE",
+  "short_name": "WS Clima BLE",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",

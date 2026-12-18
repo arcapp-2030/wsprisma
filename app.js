@@ -91,9 +91,9 @@ async function connectBle() {
   }
 
   try {
-    setStatus("Buscando Cotech-S3-BLE...");
+    setStatus("Buscando WS Science Clima-BLE...");
     device = await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: "Cotech" }],
+      filters: [{ namePrefix: "WSClima" }],
       optionalServices: [NUS_SERVICE_UUID]
     });
 
