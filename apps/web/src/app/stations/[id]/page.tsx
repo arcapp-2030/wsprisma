@@ -1,15 +1,14 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getSessionUserId } from "@/lib/auth";
 
-export const dynamic = "force-dynamic";
-
 interface StationPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function StationDetailPage({ params }: StationPageProps) {
+async function StationContent({ params }: StationPageProps) {
   const userId = await getSessionUserId();
   if (!userId) {
     redirect("/");
@@ -38,7 +37,7 @@ export default async function StationDetailPage({ params }: StationPageProps) {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 text-slate-100">
+    <div className="mx-auto max-w-5xl px-4 py-8 text-slate-100">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link href="/" className="text-sm text-sky-400 hover:underline">
@@ -46,7 +45,8 @@ export default async function StationDetailPage({ params }: StationPageProps) {
           </Link>
           <h1 className="mt-1 text-2xl font-semibold">{station.name}</h1>
           <p className="text-sm text-slate-400">
-            Modelo: {station.model} · Chave: <code className="text-slate-200">{station.stationKey}</code> ·{" "}
+            Modelo: {station.model} · Chave:{" "}
+            <code className="text-slate-200">{station.stationKey}</code> ·{" "}
             {station.active ? "Ativa" : "Inativa"}
           </p>
         </div>
@@ -96,6 +96,22 @@ export default async function StationDetailPage({ params }: StationPageProps) {
           </tbody>
         </table>
       </section>
+    </div>
+  );
+}
+
+export default function StationDetailPage({ params }: StationPageProps) {
+  return (
+    <main className="min-h-screen bg-slate-950">
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-400">
+            Carregando estação...
+          </div>
+        }
+      >
+        <StationContent params={params} />
+      </Suspense>
     </main>
   );
 }
