@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // ou mysql, ajustando o tipo conforme o banco escolhido
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  stations     Station[]
+}
+
+model Station {
+  id             String             @id @default(cuid())
+  userId         String
+  name           String             @default("Estação WS Climate")
+  stationKey     String             @unique // Código alfanumérico de 8 chars (A-Za-z0-9)
+  model          String             @default("Cotech-367959")
+  active         Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readings       TelemetryReading[]
+}
+
+model TelemetryReading {
+  id           String   @id @default(cuid())
+  stationId    String
+  receivedAt   DateTime @default(now())
+  subcode      String?
+  uptimeMs     BigInt?
+  tempC        Float
+  tempF        Float?
+  humidityPct  Float
+  windSpeedMs  Float
+  windGustMs   Float
+  windDirDeg   Float
+  rainMm       Float
+  lux          Float
+  uvIndex      Int
+  rfEvents     BigInt?
+  rfOverflow   Int?
+  station      Station  @relation(fields: [stationId], references: [id], onDelete: Cascade)
+
+  @@index([stationId, receivedAt(sort: Desc)])
+}
