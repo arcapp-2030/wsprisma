@@ -1,0 +1,10 @@
+{
+  "name": "WS Science Climate",
+  "short_name": "WS Climate",
+  "description": "Painel de telemetria e provisionamento BLE para estações meteorológicas WS Science Climate.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#020617",
+  "icons": []
+}
