@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Next.js / Vercel
+apps/web/.next/
+apps/web/out/
+apps/web/.vercel/
+next-env.d.ts
+
+# Env & local DB
+.env
+.env*.local
+*.pem
+
+# Firmware / Arduino / PlatformIO
+firmware/**/.pio/
+firmware/**/*.bin
+firmware/**/*.elf
+firmware/**/*.hex
