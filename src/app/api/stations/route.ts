@@ -1,47 +1,75 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSessionUserId } from "@/lib/auth";
-import { isValidStationKey, normalizeStationKey } from "@/lib/station-key";
+
+const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0, O, 1, I
+
+function generateDeviceKey(length = 8): string {
+  const bytes = crypto.randomBytes(length);
+  let out = "";
+  for (let i = 0; i < length; i++) {
+    out += ALPHABET[bytes[i] % ALPHABET.length];
+  }
+  return out;
+}
+
+function hashSecret(secret: string): string {
+  return crypto.createHash("sha256").update(secret).digest("hex");
+}
 
 export async function GET() {
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ ok: false, error: "Não autenticado" }, { status: 401 });
+  if (!userId) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
 
   const stations = await prisma.station.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
-    select: { id: true, name: true, stationKey: true, model: true, active: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      deviceKey: true,
+      macAddress: true,
+      provisioned: true,
+      lastSeenAt: true,
+      createdAt: true,
+    },
   });
 
-  return NextResponse.json({ ok: true, stations });
+  return NextResponse.json({ stations });
 }
 
 export async function POST(req: Request) {
   const userId = await getSessionUserId();
-  if (!userId) return NextResponse.json({ ok: false, error: "Não autenticado" }, { status: 401 });
-
-  const body = await req.json().catch(() => null);
-  const stationKey = normalizeStationKey(String(body?.stationKey ?? ""));
-  const name = String(body?.name ?? "Estação WS Climate").trim() || "Estação WS Climate";
-
-  if (!isValidStationKey(stationKey)) {
-    return NextResponse.json(
-      { ok: false, error: "A chave deve ter exatamente 8 caracteres alfanuméricos (A-Z, a-z, 0-9)." },
-      { status: 400 }
-    );
+  if (!userId) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
-  const existing = await prisma.station.findUnique({ where: { stationKey } });
-  if (existing) {
-    return NextResponse.json(
-      { ok: false, error: "Esta chave de estação já está vinculada." },
-      { status: 409 }
-    );
-  }
+  const body = (await req.json().catch(() => ({}))) as { name?: string };
+  const name = body.name?.trim() || "Cotech-367959";
+  const deviceKey = generateDeviceKey(8);
+  const deviceSecret = crypto.randomBytes(24).toString("hex");
+  const secretHash = hashSecret(deviceSecret);
 
   const station = await prisma.station.create({
-    data: { userId, name, stationKey },
+    data: {
+      userId,
+      name,
+      deviceKey,
+      secretHash,
+      provisioned: false,
+    },
+    select: {
+      id: true,
+      name: true,
+      deviceKey: true,
+      macAddress: true,
+      provisioned: true,
+      createdAt: true,
+    },
   });
 
-  return NextResponse.json({ ok: true, station }, { status: 201 });
+  return NextResponse.json({ station, deviceSecret }, { status: 201 });
 }

@@ -7,15 +7,16 @@ import { useRouter } from "next/navigation";
 interface StationItem {
   id: string;
   name: string;
-  stationKey: string;
-  model: string;
-  active: boolean;
+  deviceKey: string;
+  macAddress: string;
+  provisioned: boolean;
+  lastSeenAt: string;
 }
 
 export function StationDashboard({ stations }: { stations: StationItem[] }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [stationKey, setStationKey] = useState("");
+  const [deviceKey, setStationKey] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,7 +31,7 @@ export function StationDashboard({ stations }: { stations: StationItem[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim() || "Estação WS Climate",
-          stationKey: stationKey.trim(),
+          deviceKey: deviceKey.trim(),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -85,7 +86,7 @@ export function StationDashboard({ stations }: { stations: StationItem[] }) {
             type="text"
             required
             maxLength={8}
-            value={stationKey}
+            value={deviceKey}
             onChange={(e) => setStationKey(e.target.value)}
             placeholder="Chave (8 chars)"
             className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white outline-none focus:border-sky-500"
@@ -117,11 +118,11 @@ export function StationDashboard({ stations }: { stations: StationItem[] }) {
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-white">{s.name}</h3>
                 <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs text-sky-300">
-                  {s.stationKey}
+                  {s.deviceKey}
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-400">
-                {s.model} · {s.active ? "Ativa" : "Inativa"}
+                {s.macAddress} · {s.lastSeenAt}
               </p>
             </Link>
           ))

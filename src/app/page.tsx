@@ -10,19 +10,30 @@ async function HomeContent() {
     return <AuthLanding />;
   }
 
-  const stations = await prisma.station.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      name: true,
-      stationKey: true,
-      model: true,
-      active: true,
-    },
-  });
+ const rawStations = await prisma.station.findMany({
+  where: { userId },
+  orderBy: { createdAt: "desc" },
+  select: {
+    id: true,
+    name: true,
+    deviceKey: true,
+    macAddress: true,
+    provisioned: true,
+    lastSeenAt: true,
+  },
+});
 
-  return <StationDashboard stations={stations} />;
+const stations = rawStations.map((s) => ({
+  id: s.id,
+  name: s.name ?? "wsclimate",
+  deviceKey: s.deviceKey,
+  macAddress: s.macAddress ?? "Pendente",
+  provisioned: s.provisioned,
+  lastSeenAt: s.lastSeenAt ? s.lastSeenAt.toISOString() : "Nunca",
+}));
+
+return <StationDashboard stations={stations} />;
+
 }
 
 export default function HomePage() {

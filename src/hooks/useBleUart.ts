@@ -80,7 +80,11 @@ export function useBleUart() {
     setStatus("connecting");
 
     try {
-      const device = await navigator.bluetooth.requestDevice({
+      const bluetooth = navigator.bluetooth;
+      if (!bluetooth) {
+        throw new Error("web Bluetooth indisponível neste navegador.");
+      }
+      const device = await bluetooth.requestDevice({
         filters: [{ services: [NUS_SERVICE_UUID] }],
         optionalServices: [NUS_SERVICE_UUID],
       });
@@ -109,9 +113,9 @@ export function useBleUart() {
 
       const decoder = new TextDecoder();
       await txChar.startNotifications();
-      txChar.addEventListener("characteristicvaluechanged", (event) => {
-        const target = event.target as BluetoothRemoteGATTCharacteristic;
-        if (!target.value) return;
+      txChar.addEventListener("characteristicvaluechanged", (event: Event) => {
+        const target = event.currentTarget as BluetoothRemoteGATTCharacteristic | null;
+        if (!target?.value) return;
         bufferRef.current += decoder.decode(target.value, { stream: true });
 
         const lines = bufferRef.current.split("\n");
