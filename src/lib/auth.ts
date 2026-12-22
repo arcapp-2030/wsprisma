@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
+import { connection } from "next/server";
 
 const COOKIE_NAME = "ws_climate_session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 7; // 7 dias
@@ -84,8 +85,10 @@ export async function clearSessionCookie(res: NextResponse): Promise<void> {
 }
 
 export async function getSessionUserId(): Promise<string | null> {
+  await connection();
+
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
-  if (!token) return null;
+  if (!token) {return null;}
   return verifyToken(token);
 }
