@@ -16,13 +16,18 @@ model User {
 }
 
 model Station {
-  id             String             @id @default(cuid())
-  userId         String
-  name           String             @default("Estação WS Climate")
-  stationKey     String             @unique // Código alfanumérico de 8 chars (A-Za-z0-9)
-  model          String             @default("WS-Climate 21")
-  active         Boolean            @default(true)
-  createdAt      DateTime           @default(now())
+  id           String    @id @default(cuid())
+  userId       String
+  name         String?
+  deviceKey    String    @unique // 8 chars Base32 (sem 0/O/1/I)
+  secretHash   String    // SHA-256 ou scrypt/argon2 do deviceSecret
+  macAddress   String?   @unique // AA:BB:CC:DD:EE:FF (auditoria/deduplicação)
+  firmwareVer  String?
+  provisioned  Boolean   @default(false)
+  provisionedAt DateTime?
+  lastSeenAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   readings       TelemetryReading[]
 }

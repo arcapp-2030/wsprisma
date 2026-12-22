@@ -1,23 +1,27 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { isValidStationKey, normalizeStationKey } from "@/lib/station-key";
+import crypto from "crypto";
+
+function verifySecret(secret: string, expectedHash: string): boolean {
+  const actual = crypto.createHash("sha256").update(secret).digest();
+  const expected = Buffer.from(expectedHash, "hex");
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
 
 export async function POST(req: Request) {
-  const rawKey = req.headers.get("x-station-key") ?? req.headers.get("x-api-key") ?? "";
-  const stationKey = normalizeStationKey(rawKey);
+  const deviceKey = req.headers.get("x-device-key")?.trim().toUpperCase();
+  const deviceSecret = req.headers.get("x-device-secret")?.trim();
+ 
+  if (!deviceKey || !deviceSecret) {
+  return NextResponse.json({ error: "Credenciais do dispositivo ausentes." }, { status: 401 });
+}
 
-  if (!isValidStationKey(stationKey)) {
-    return NextResponse.json({ ok: false, error: "Chave de estação inválida." }, { status: 401 });
-  }
-
-  const station = await prisma.station.findUnique({
-    where: { stationKey },
-    select: { id: true, active: true },
-  });
-
-  if (!station || !station.active) {
-    return NextResponse.json({ ok: false, error: "Estação não autorizada." }, { status: 401 });
-  }
+  const station = await prisma.station.findUnique({ where: { deviceKey } });
+if (!station || !verifySecret(deviceSecret, station.secretHash)) {
+  return NextResponse.json({ error: "Credenciais inválidas." }, { status: 403 });
+}
 
   const data = await req.json().catch(() => null);
   if (!data || typeof data.temp_c !== "number" || typeof data.humidity_pct !== "number") {
