@@ -54,7 +54,7 @@ export function AuthLanding() {
           Monitoramento meteorológico em tempo real
         </h1>
         <p className="mt-4 text-base text-slate-300">
-          Gerencie suas estações Cotech-367959, vincule cada unidade pela chave
+          Gerencie suas estações WS Climate 21, vincule cada unidade pela chave
           única de 8 caracteres impressa na caixa e configure o Wi-Fi via
           Bluetooth diretamente pelo navegador.
         </p>

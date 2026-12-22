@@ -20,7 +20,7 @@ model Station {
   userId         String
   name           String             @default("Estação WS Climate")
   stationKey     String             @unique // Código alfanumérico de 8 chars (A-Za-z0-9)
-  model          String             @default("Cotech-367959")
+  model          String             @default("WS-Climate 21")
   active         Boolean            @default(true)
   createdAt      DateTime           @default(now())
   user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
