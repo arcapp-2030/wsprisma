@@ -36,7 +36,7 @@ export function useBleUart() {
     (predicate: (msg: Record<string, unknown>) => boolean, timeoutMs = 15000) =>
       new Promise<Record<string, unknown>>((resolve, reject) => {
         const timer = window.setTimeout(() => {
-          waitersRef.current = waitersRef.current.filter((fn) => fn !== handle);
+          waitersRef.current = waitersRef.current.filter((fn) => fn !== handler);
           reject(new Error("Tempo esgotado aguardando resposta do ESP32-S3 via BLE."));
         }, timeoutMs);
 
