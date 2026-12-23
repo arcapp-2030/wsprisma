@@ -26,6 +26,7 @@ export function useBleUart() {
   const deviceRef = useRef<BluetoothDevice | null>(null);
   const rxCharRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
   const txCharRef = useRef<BluetoothRemoteGATTCharacteristic | null>(null);
+  const txListenerRef = useRef<((event: Event) => void) | null>(null);
   const bufferRef = useRef("");
   const waitersRef = useRef<Array<(msg: Record<string, unknown>) => void>>([]);
 
@@ -35,17 +36,22 @@ export function useBleUart() {
   const waitForMessage = useCallback(
     (predicate: (msg: Record<string, unknown>) => boolean, timeoutMs = 15000) =>
       new Promise<Record<string, unknown>>((resolve, reject) => {
-        const timer = window.setTimeout(() => {
-          waitersRef.current = waitersRef.current.filter((fn) => fn !== handler);
-          reject(new Error("Tempo esgotado aguardando resposta do ESP32-S3 via BLE."));
-        }, timeoutMs);
+        let settled = false;
 
         const handler = (msg: Record<string, unknown>) => {
-          if (!predicate(msg)) return;
+          if (settled || !predicate(msg)) return;
+          settled = true;
           window.clearTimeout(timer);
           waitersRef.current = waitersRef.current.filter((fn) => fn !== handler);
           resolve(msg);
         };
+
+        const timer = window.setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          waitersRef.current = waitersRef.current.filter((fn) => fn !== handler);
+          reject(new Error("Tempo esgotado aguardando resposta do ESP32-S3 via BLE."));
+        }, timeoutMs);
 
         waitersRef.current.push(handler);
       }),
@@ -62,9 +68,16 @@ export function useBleUart() {
 
     for (let offset = 0; offset < bytes.length; offset += chunkSize) {
       const chunk = bytes.slice(offset, offset + chunkSize);
-      if ("writeValueWithoutResponse" in rx && typeof rx.writeValueWithoutResponse === "function") {
-        await rx.writeValueWithoutResponse(chunk);
-      } else {
+      try {
+        if (
+          "writeValueWithoutResponse" in rx &&
+          typeof rx.writeValueWithoutResponse === "function"
+        ) {
+          await rx.writeValueWithoutResponse(chunk);
+        } else {
+          await rx.writeValue(chunk);
+        }
+      } catch {
         await rx.writeValue(chunk);
       }
     }
@@ -79,19 +92,22 @@ export function useBleUart() {
 
     setError(null);
     setStatus("connecting");
+    bufferRef.current = "";
+    waitersRef.current = [];
 
     try {
       const bluetooth = navigator.bluetooth;
       if (!bluetooth) {
-        throw new Error("web Bluetooth indisponível neste navegador.");
+        throw new Error("Web Bluetooth indisponível neste navegador.");
       }
+
       const device = await bluetooth.requestDevice({
         filters: [{ services: [NUS_SERVICE_UUID] }],
         optionalServices: [NUS_SERVICE_UUID],
       });
 
       deviceRef.current = device;
-      setDeviceName(device.name || "ESP32-S3");
+      setDeviceName(device.name || "wsclimate");
 
       const handleDisconnect = () => {
         rxCharRef.current = null;
@@ -103,24 +119,30 @@ export function useBleUart() {
       device.addEventListener("gattserverdisconnected", handleDisconnect);
 
       const server = await device.gatt?.connect();
-      bufferRef.current = "";
-      waitersRef.current = [];
       if (!server) throw new Error("Falha ao abrir conexão GATT.");
 
       const service = await server.getPrimaryService(NUS_SERVICE_UUID);
       const rxChar = await service.getCharacteristic(NUS_RX_UUID);
       const txChar = await service.getCharacteristic(NUS_TX_UUID);
 
+      if (txCharRef.current && txListenerRef.current) {
+        txCharRef.current.removeEventListener(
+          "characteristicvaluechanged",
+          txListenerRef.current
+        );
+      }
+
       rxCharRef.current = rxChar;
       txCharRef.current = txChar;
 
       const decoder = new TextDecoder();
       await txChar.startNotifications();
-      txChar.addEventListener("characteristicvaluechanged", (event: Event) => {
+
+      const onNotify = (event: Event) => {
         const target = event.currentTarget as BluetoothRemoteGATTCharacteristic | null;
         if (!target?.value) return;
-        bufferRef.current += decoder.decode(target.value, { stream: true });
 
+        bufferRef.current += decoder.decode(target.value, { stream: true });
         const lines = bufferRef.current.split("\n");
         bufferRef.current = lines.pop() ?? "";
 
@@ -139,11 +161,14 @@ export function useBleUart() {
             // Ignora linhas parciais ou logs não-JSON
           }
         }
-      });
+      };
+
+      txListenerRef.current = onNotify;
+      txChar.addEventListener("characteristicvaluechanged", onNotify);
 
       setStatus("connected");
       await writePayload({ cmd: "HELLO" });
-      const helloMsg = (await waitForMessage((m) => m.type === "HELLO", 6000)) as BleHelloPayload;
+      const helloMsg = (await waitForMessage((m) => m.type === "HELLO", 8000)) as BleHelloPayload;
       setHello(helloMsg);
       return helloMsg;
     } catch (err) {
@@ -168,7 +193,7 @@ export function useBleUart() {
         await writePayload({ cmd: "PROVISION", ...params });
         const reply = await waitForMessage(
           (m) => m.type === "ACK" || m.type === "ERR",
-          20000
+          25000
         );
         if (reply.type === "ERR") {
           throw new Error(String(reply.message || reply.code || "Falha no provisionamento."));
@@ -186,6 +211,13 @@ export function useBleUart() {
   );
 
   const disconnect = useCallback(() => {
+    if (txCharRef.current && txListenerRef.current) {
+      txCharRef.current.removeEventListener(
+        "characteristicvaluechanged",
+        txListenerRef.current
+      );
+    }
+    txListenerRef.current = null;
     deviceRef.current?.gatt?.disconnect();
     rxCharRef.current = null;
     txCharRef.current = null;
