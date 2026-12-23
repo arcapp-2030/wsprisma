@@ -36,6 +36,7 @@ export function useBleUart() {
     (predicate: (msg: Record<string, unknown>) => boolean, timeoutMs = 15000) =>
       new Promise<Record<string, unknown>>((resolve, reject) => {
         const timer = window.setTimeout(() => {
+          waitersRef.current = waitersRef.current.filter((fn) => fn !== handle);
           reject(new Error("Tempo esgotado aguardando resposta do ESP32-S3 via BLE."));
         }, timeoutMs);
 
@@ -102,6 +103,8 @@ export function useBleUart() {
       device.addEventListener("gattserverdisconnected", handleDisconnect);
 
       const server = await device.gatt?.connect();
+      bufferRef.current = "";
+      waitersRef.current = [];
       if (!server) throw new Error("Falha ao abrir conexão GATT.");
 
       const service = await server.getPrimaryService(NUS_SERVICE_UUID);
