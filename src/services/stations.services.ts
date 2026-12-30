@@ -1,5 +1,90 @@
 import { prisma } from "@/lib/prisma";
 
+export const TELEMETRY_PARAM_MAP = {
+  temperature: "tempC",
+  temp: "tempC",
+  temp_c: "tempC",
+  humidity: "humidityPct",
+  humidity_pct: "humidityPct",
+  wind_speed: "windSpeedMs",
+  wind_gust: "windGustMs",
+  wind_dir: "windDirDeg",
+  rain: "rainMm",
+  lux: "lux",
+  uv: "uvIndex",
+  rf_overflow: "rfOverflow",
+} as const;
+
+export type TelemetryParamKey = keyof typeof TELEMETRY_PARAM_MAP;
+export type TelemetryColumn = (typeof TELEMETRY_PARAM_MAP)[TelemetryParamKey];
+
+export function resolveTelemetryParam(raw?: string | null): {
+  param: TelemetryParamKey;
+  column: TelemetryColumn;
+} | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toLowerCase() as TelemetryParamKey;
+  const column = TELEMETRY_PARAM_MAP[normalized];
+  if (!column) return null;
+  return { param: normalized, column };
+}
+
+export async function getStationTelemetryByKey(params: {
+  userId: string;
+  deviceKey: string;
+  column: TelemetryColumn;
+  from?: Date;
+  to?: Date;
+  limit?: number;
+}) {
+  const normalizedKey = params.deviceKey.trim().toUpperCase();
+
+  const station = await prisma.station.findFirst({
+    where: {
+      deviceKey: normalizedKey,
+      userId: params.userId,
+    },
+    select: {
+      id: true,
+      name: true,
+      deviceKey: true,
+      macAddress: true,
+    },
+  });
+
+  if (!station) {
+    return null;
+  }
+
+  const take = Math.min(Math.max(params.limit ?? 200, 1), 1000);
+
+  // Quando o model de leituras existir no prisma/schema.prisma (ex.: prisma.reading),
+  // use o select dinâmico apenas com a coluna validada pela allowlist:
+  //
+  // const rows = await prisma.reading.findMany({
+  //   where: {
+  //     stationId: station.id,
+  //     receivedAt: {
+  //       ...(params.from ? { gte: params.from } : {}),
+  //       ...(params.to ? { lte: params.to } : {}),
+  //     },
+  //   },
+  //   orderBy: { receivedAt: "asc" },
+  //   take,
+  //   select: {
+  //     id: true,
+  //     receivedAt: true,
+  //     [params.column]: true,
+  //   },
+  // });
+  void take;
+
+  return {
+    station,
+    points: [] as Array<{ id: string; receivedAt: string; value: number | null }>,
+  };
+}
+
 export interface StationSummaryDto {
   id: string;
   name: string;
